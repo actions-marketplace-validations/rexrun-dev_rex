@@ -82,15 +82,32 @@ $ rex
 
 ## Install
 
-```bash
-# Homebrew (macOS/Linux)
-brew tap rexrun-dev/tap && brew install rex
+For the latest **published** release, install with Go 1.23 or newer:
 
-# Go
+```bash
 go install rexrun.dev/rex/cmd/rex@latest
+rex --version
 ```
 
-Or download a binary from [Releases](https://github.com/croviatrust/rex/releases).
+Or download an official binary from [Releases](https://github.com/croviatrust/rex/releases)
+and verify its digest against that release's `checksums.txt`.
+
+This README describes development on `main`. Published binaries may lag behind
+it: v0.5.0 does not include `rex prove`. Check `rex --help` before using a new
+command. Until a release including it is published, test the development version
+from a trusted checkout:
+
+```bash
+git clone https://github.com/croviatrust/rex.git
+cd rex
+go build -o rex ./cmd/rex
+./rex --version
+./rex prove -h
+```
+
+Homebrew distribution is pending a separately reviewed tap update. The
+in-repository `Formula/rex.rb` is a candidate formula for the last published
+release, not a way to install `main`. See [release checklist](RELEASING.md).
 
 ## Commands
 
