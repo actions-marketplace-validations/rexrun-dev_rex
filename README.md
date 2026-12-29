@@ -6,11 +6,11 @@
 
 <p align="center">
   <a href="https://github.com/avelino/awesome-go"><img src="https://awesome.re/mentioned-badge.svg" alt="Mentioned in Awesome Go"></a>
-  <a href="https://github.com/rexrun-dev/rex/actions"><img src="https://github.com/rexrun-dev/rex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://goreportcard.com/report/github.com/rexrun-dev/rex"><img src="https://goreportcard.com/badge/github.com/rexrun-dev/rex" alt="Go Report Card"></a>
-  <a href="https://app.codecov.io/gh/rexrun-dev/rex"><img src="https://codecov.io/gh/rexrun-dev/rex/branch/main/graph/badge.svg" alt="Coverage"></a>
-  <a href="https://github.com/rexrun-dev/rex/releases"><img src="https://img.shields.io/github/v/release/rexrun-dev/rex" alt="Release"></a>
-  <a href="https://github.com/rexrun-dev/rex/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"></a>
+  <a href="https://github.com/croviatrust/rex/actions"><img src="https://github.com/croviatrust/rex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://goreportcard.com/report/github.com/croviatrust/rex"><img src="https://goreportcard.com/badge/github.com/croviatrust/rex" alt="Go Report Card"></a>
+  <a href="https://app.codecov.io/gh/croviatrust/rex"><img src="https://codecov.io/gh/croviatrust/rex/branch/main/graph/badge.svg" alt="Coverage"></a>
+  <a href="https://github.com/croviatrust/rex/releases"><img src="https://img.shields.io/github/v/release/croviatrust/rex" alt="Release"></a>
+  <a href="https://github.com/croviatrust/rex/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"></a>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ That's it. Works for Go, Node, Python, Rust, Java, Ruby, PHP, Zig, Elixir, Docke
 
 ## Demo
 
-https://github.com/rexrun-dev/rex/releases/download/v0.2.0/demo.mp4
+https://github.com/croviatrust/rex/releases/download/v0.2.0/demo.mp4
 
 <details>
 <summary>Text version</summary>
@@ -82,15 +82,32 @@ $ rex
 
 ## Install
 
-```bash
-# Homebrew (macOS/Linux)
-brew tap rexrun-dev/tap && brew install rex
+For the latest **published** release, install with Go 1.23 or newer:
 
-# Go
+```bash
 go install rexrun.dev/rex/cmd/rex@latest
+rex --version
 ```
 
-Or download a binary from [Releases](https://github.com/rexrun-dev/rex/releases).
+Or download an official binary from [Releases](https://github.com/croviatrust/rex/releases)
+and verify its digest against that release's `checksums.txt`.
+
+This README describes development on `main`. Published binaries may lag behind
+it: v0.5.0 does not include `rex prove`. Check `rex --help` before using a new
+command. Until a release including it is published, test the development version
+from a trusted checkout:
+
+```bash
+git clone https://github.com/croviatrust/rex.git
+cd rex
+go build -o rex ./cmd/rex
+./rex --version
+./rex prove -h
+```
+
+Homebrew distribution is pending a separately reviewed tap update. The
+in-repository `Formula/rex.rb` is a candidate formula for the last published
+release, not a way to install `main`. See [release checklist](RELEASING.md).
 
 ## Commands
 
@@ -98,6 +115,7 @@ Or download a binary from [Releases](https://github.com/rexrun-dev/rex/releases)
 |---------|-------------|
 | `rex` | Show project overview |
 | `rex test` | Run tests |
+| [`rex prove`](#does-the-test-catch-the-bug) | Replay one regression check on the base and candidate; isolate a smallest passing file set |
 | `rex run` | Start the app / dev server |
 | `rex build` | Build the project |
 | `rex deps` | Install dependencies |
@@ -124,6 +142,71 @@ rex --dry-run test  # show what would run without executing
 rex test -- -v -run TestFoo  # pass extra args to underlying command
 ```
 
+## Does the test catch the bug?
+
+`rex test` tells you whether a suite passes today. `rex prove` also checks
+whether the **same test file** catches the problem before the fix. Run from
+the Git root of a **trusted** project. The default comparison is `HEAD`
+versus the staged index; stage both the fix and its test first.
+
+```bash
+rex prove --test math/round_test.go --go TestRound --isolate --json
+```
+
+Try a real change from this repository with its history available:
+
+```bash
+rex prove --base 164c466^ --head 164c466 \
+  --test internal/detect/detect_test.go --go TestDetectNodeScripts \
+  --fail "run should follow the start script" --isolate
+```
+
+```text
+base       fail (exit 1)
+candidate  pass (exit 0)
+candidate  pass (exit 0)
+base       fail (exit 1)
+subset ["README.md"]: fail fail
+subset ["internal/detect/detect.go"]: pass pass
+smallest passing set for this check: ["internal/detect/detect.go"]
+red-green
+```
+
+Rex freezes both Git trees, overlays just the candidate test file onto
+the base, and uses fresh temporary copies in both run orders. `--go`
+checks a named top-level test's `go test -json -count=1` events. Add
+`--fail` to require a particular failure message from that test.
+
+For other runners, supply two distinct literal output markers and a
+focused command after `--` (no shell). Without a command Rex detects
+`test` on the base and reuses that invocation. Choose markers specific
+to the assertion and to a real passing run, not generic log messages.
+
+```bash
+rex prove --test tests/total.js --fail "expected 30, got 36" \
+  --pass "total verified" -- node tests/total.js
+```
+
+Only `red-green` exits zero. `already-green` means the check passed even
+without the fix; `still-red` and `regression` mean the candidate failed.
+`inconsistent` means repeated results differed. Missing or ambiguous
+signals, skipped Go tests, timeouts (`--timeout`, default 2m per run)
+and output over 4 MiB per run are `inconclusive`. `--json` writes one
+report to stdout with tree and test blob IDs, no raw test logs.
+
+`--isolate` tries subsets of the other changed paths in increasing size,
+twice per subset (up to four paths, 32 executions total). It returns
+one smallest passing set, not necessarily the only one. An inconclusive
+subset stops the search. Never discard the rest of a patch on this
+evidence alone: results concern one check in this environment, not the
+full suite, correctness, or absence of flakiness.
+
+**Not a sandbox.** Tests run as you, with your environment, network,
+and shared tool caches. Use an isolated runner for untrusted code.
+Copies contain regular Git blobs only: no `.git`, ignored dependencies,
+unstaged edits, filter expansion or `.env` auto-loading. Trees with
+symlinks or submodules are rejected. Install required tools separately.
+
 ## Supported Stacks
 
 | Stack | Package managers | Detection |
@@ -141,7 +224,7 @@ rex test -- -v -run TestFoo  # pass extra args to underlying command
 | **Make** | — | `Makefile` |
 | **Just** | — | `Justfile` |
 
-Rex reads existing task runners first. If your project has a Makefile, Justfile, or Taskfile, those take priority.
+Rex reads existing task runners first. If your project has a Makefile, Justfile, or Taskfile, those take priority. A Makefile target with prerequisites (`test: deps`) counts. In a Node project a verb is offered only when `package.json` has that script: `dev`, or else `start`.
 
 ### Monorepo support
 
@@ -172,7 +255,7 @@ No config needed. No lock-in. No magic.
 ### Priority chain
 
 ```
-1. Justfile / Makefile (task runner overrides)
+1. Justfile / Makefile / Taskfile (task runner overrides)
 2. package.json scripts / Cargo.toml / go.mod (ecosystem)
 3. Language heuristics (fallback)
 ```
@@ -222,7 +305,7 @@ Rex uses this first when present. Your team always gets the right command.
 ## Contributing
 
 ```bash
-git clone https://github.com/rexrun-dev/rex
+git clone https://github.com/croviatrust/rex
 cd rex
 rex test  # yes, rex tests itself 🦖
 ```

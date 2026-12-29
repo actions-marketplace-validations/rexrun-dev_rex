@@ -17,8 +17,6 @@ import (
 	"rexrun.dev/rex/internal/watcher"
 )
 
-const version = "0.5.0"
-
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "%s %s\n", display.Red("error:"), err)
@@ -33,7 +31,7 @@ func run(args []string) error {
 
 	switch args[0] {
 	case "version", "--version", "-v":
-		fmt.Printf("rex %s %s/%s\n", version, runtime.GOOS, runtime.GOARCH)
+		fmt.Printf("rex %s %s/%s\n", appVersion(), runtime.GOOS, runtime.GOARCH)
 		return nil
 	case "help", "--help", "-h":
 		printHelp()
@@ -47,6 +45,8 @@ func run(args []string) error {
 		return dryRun(args[1])
 	case "doctor":
 		return runDoctor()
+	case "prove":
+		return runProve(args[1:])
 	case "fresh":
 		return runFresh()
 	case "clone":
@@ -488,6 +488,7 @@ func printHelp() {
 Usage:
   rex              show project overview
   rex test         run tests
+  rex prove        replay a regression test before and after a fix (see rex prove -h)
   rex run          start the app
   rex build        build the project
   rex deps         install dependencies

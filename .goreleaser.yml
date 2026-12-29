@@ -13,14 +13,14 @@ builds:
       - amd64
       - arm64
     ldflags:
-      - -s -w
+      - -s -w -X main.releaseVersion={{ .Version }}
 
 archives:
-  - format: tar.gz
+  - formats: ["tar.gz"]
     name_template: "rex_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     format_overrides:
       - goos: windows
-        format: zip
+        formats: ["zip"]
 
 checksum:
   name_template: "checksums.txt"
@@ -33,21 +33,9 @@ changelog:
       - "^test:"
       - "^ci:"
 
-brews:
-  - repository:
-      owner: rexrun-dev
-      name: homebrew-tap
-    homepage: "https://rexrun.dev"
-    description: "Zero-config universal project runner"
-    license: "Apache-2.0"
-    install: |
-      bin.install "rex"
-    test: |
-      assert_match "rex", shell_output("#{bin}/rex -v")
-
 release:
   github:
-    owner: rexrun-dev
+    owner: croviatrust
     name: rex
   header: |
     ## rex {{ .Version }}
@@ -56,8 +44,9 @@ release:
     
     ### Install
     ```bash
-    brew tap rexrun-dev/tap && brew install rex
-    # or
-    go install rexrun.dev/rex/cmd/rex@{{ .Version }}
+    go install rexrun.dev/rex/cmd/rex@{{ .Tag }}
+    rex --version
     ```
-    Or download the binary for your platform below.
+    Or download the binary for your platform below and verify it against
+    `checksums.txt`. Homebrew distribution is maintained separately after
+    published artifacts have been verified.
